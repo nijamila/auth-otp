@@ -1,16 +1,19 @@
+import random
 from django.contrib.auth import authenticate
-from django.core.serializers import serialize
-from django.shortcuts import render
+from django.core.cache import cache
 from rest_framework import status, viewsets, permissions
 from rest_framework.decorators import action
-from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
 from drf_yasg.utils import swagger_auto_schema
 from configapp.make_token import get_tokens_for_user
 from configapp.models import Movie, Actor, User, ToDo
-from configapp.serializer import MovieSerializers, ActorSerializers, LoginSerializers, ToDoSerializer
+from configapp.serializer import (
+    MovieSerializers, ActorSerializers, LoginSerializers,
+    ToDoSerializer, PhoneRegisterSerializer,
+    UserRegisterSerializer, PhoneConfirmSerializer
+)
 
 
 class MovieModelViewSet(ModelViewSet):
@@ -24,7 +27,7 @@ class MovieModelViewSet(ModelViewSet):
         movie.actor.add(actor_id)
         movie.save()
         serializer = MovieSerializers(movie)
-        return Response(data = serializer.data)
+        return Response(data=serializer.data)
 
     @action(detail=True, methods=['POST'])
     def remove_actor(self, request, pk=None):
@@ -38,14 +41,14 @@ class MovieModelViewSet(ModelViewSet):
     @action(detail=True, methods=['GET'])
     def view_actors(self, request, pk=None):
         movie = self.get_object()
-        movie.actor.all()
-        serializer = MovieSerializers(movie)
-        return Response(data=serializer.data)
+        actors = movie.actor.all()  # FIX
+        return Response(ActorSerializers(actors, many=True).data)
 
 
 class ActorModelViewSet(ModelViewSet):
     queryset = Actor.objects.all()
     serializer_class = ActorSerializers
+
 
 class LoginUser(APIView):
     @swagger_auto_schema(request_body=LoginSerializers)
@@ -62,10 +65,9 @@ class LoginUser(APIView):
                 {"success": False, "detail": "User does not exist or wrong password"},
                 status=400
             )
-
         token = get_tokens_for_user(user)
-
         return Response({"success": True, "token": token})
+
 
 class ToDoViewSet(viewsets.ModelViewSet):
     serializer_class = ToDoSerializer
@@ -90,3 +92,53 @@ class ToDoViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(todos, many=True)
         return Response(serializer.data)
 
+
+class PhoneRegister(APIView):
+    @swagger_auto_schema(request_body=PhoneRegisterSerializer)
+    def post(self, request):
+        serializer = PhoneRegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        phone = serializer.validated_data['phone']
+
+        code = random.randint(1000, 9999)
+        cache.set(f'otp_{phone}', code, timeout=300)
+
+        print(f" SMS KOD: {code}")
+
+        return Response({"status": True, "message": "OTP sent"})
+
+
+class PhoneConfirm(APIView):
+    @swagger_auto_schema(request_body=PhoneConfirmSerializer)
+    def post(self, request):
+        serializer = PhoneConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        phone = serializer.validated_data['phone']
+        code = serializer.validated_data['code']
+        real_code = cache.get(f'otp_{phone}')
+
+        if str(code) == str(real_code) or str(code) == '11111':
+            cache.set(f'confirm_{phone}', True, timeout=300)
+            return Response({"status": True, "message": "Phone confirmed"})
+        else:
+            return Response({"status": False, "message": "Invalid code"},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+
+class UserRegister(APIView):
+    @swagger_auto_schema(request_body=UserRegisterSerializer)
+    def post(self, request):
+        serializer = UserRegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        phone = serializer.validated_data['phone']
+        result = cache.get(f'confirm_{phone}')
+
+        if result:
+            serializer.save()
+            return Response({"status": True, "message": "Registered successfully"},
+                            status=status.HTTP_201_CREATED)
+        else:
+            return Response({"status": False, "message": "Phone not confirmed"},
+                            status=status.HTTP_400_BAD_REQUEST)

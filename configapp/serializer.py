@@ -1,6 +1,7 @@
 from django.contrib.auth import authenticate
-from rest_framework import serializers
-from rest_framework.authtoken.admin import User
+from django.db.migrations import serializer
+from rest_framework import serializers, request
+from configapp.models import User
 from configapp.models import Actor, Movie, ToDo
 
 
@@ -57,3 +58,28 @@ class ToDoSerializer(serializers.ModelSerializer):
         model = ToDo
         fields = ['id', 'task', 'is_done', 'created_at']
         read_only_fields = ['id', 'created_at']
+
+class PhoneRegisterSerializer(serializers.Serializer):
+    phone = serializers.CharField()
+
+class PhoneConfirmSerializer(serializers.Serializer):
+    phone = serializers.CharField()
+    code = serializers.IntegerField()
+
+class UserRegisterSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ("username", "phone", "password")
+        extra_kwargs = {"password": {"write_only": True}}
+
+    def create(self, validated_data):
+        phone = validated_data.get("phone")
+        username = validated_data.get("username")
+        password = validated_data.get("password")
+
+        user = User.objects.create_user(
+            username=username,
+            password=password,
+            phone=phone
+        )
+        return user
