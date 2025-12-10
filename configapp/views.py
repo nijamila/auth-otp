@@ -1,6 +1,8 @@
 import random
+from django.conf import settings
 from django.contrib.auth import authenticate
 from django.core.cache import cache
+from django.core.mail import send_mail
 from rest_framework import status, viewsets, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -12,8 +14,11 @@ from configapp.models import Movie, Actor, User, ToDo
 from configapp.serializer import (
     MovieSerializers, ActorSerializers, LoginSerializers,
     ToDoSerializer, PhoneRegisterSerializer,
-    UserRegisterSerializer, PhoneConfirmSerializer
+    UserRegisterSerializer, PhoneConfirmSerializer, SendEmail
 )
+from rest_framework import viewsets
+from configapp.models import User, Actor
+from configapp.serializer import UserSerializer
 
 
 class MovieModelViewSet(ModelViewSet):
@@ -142,3 +147,31 @@ class UserRegister(APIView):
         else:
             return Response({"status": False, "message": "Phone not confirmed"},
                             status=status.HTTP_400_BAD_REQUEST)
+
+class SendEmailAPI(APIView):
+    @swagger_auto_schema(request_body=SendEmail)
+    def post(self, request):
+        subject = "From Jamila"
+        message = request.data['text']
+        email = request.data['email']
+        email_from = settings.EMAIL_HOST_USER
+        recipient_list = [f'{email}']
+
+        send_mail(subject, message, email_from, recipient_list)
+        return Response(data={f"{email}": "xabar yuborildi!"})
+
+
+class UserViewSet(viewsets.ModelViewSet):
+    queryset = User.objects.all()
+    serializer_class = UserSerializer
+
+    def perform_create(self, serializer):
+        user = serializer.save()
+
+        if user.is_actor:
+            Actor.objects.create(user=user)
+
+
+
+
+

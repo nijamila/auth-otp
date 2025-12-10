@@ -24,8 +24,11 @@ from rest_framework.authtoken.views import obtain_auth_token
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenVerifyView, TokenObtainPairView
 from rest_framework_simplejwt.views import TokenRefreshView
+
+from configapp.models import User
+from configapp.serializer import SendEmail
 from configapp.views import MovieModelViewSet, \
-    ActorModelViewSet, LoginUser, ToDoViewSet, PhoneRegister, PhoneConfirm, UserRegister
+    ActorModelViewSet, LoginUser, ToDoViewSet, PhoneRegister, PhoneConfirm, UserRegister, SendEmailAPI, UserViewSet
 
 schema_view = get_schema_view(
    openapi.Info(
@@ -43,6 +46,8 @@ router = DefaultRouter()
 router.register(r'actor', ActorModelViewSet)
 router.register(r'movie', MovieModelViewSet)
 router.register(r'todos', ToDoViewSet, basename='todos')
+router.register(r'user', UserViewSet, basename='user')
+
 
 urlpatterns = [
     path('', include(router.urls)),
@@ -58,4 +63,5 @@ urlpatterns = [
     path('auth/phone/', PhoneRegister.as_view()),
     path('auth/confirm/', PhoneConfirm.as_view()),
     path('auth/register/', UserRegister.as_view()),
+    path('auth/email/', SendEmailAPI.as_view()),
 ]

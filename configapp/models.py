@@ -26,12 +26,14 @@ class CustomUserManager(BaseUserManager):
 
 class User(AbstractBaseUser, PermissionsMixin):
     username = models.CharField(max_length=50, unique=True)
+    email = models.EmailField(unique=True, null=True, blank=True)
     phone = models.CharField(max_length=15, unique=True, null=True, blank=True)
     is_admin = models.BooleanField(default=False)
     is_staff = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     is_student = models.BooleanField(default=False)
     is_teacher = models.BooleanField(default=False)
+    is_actor = models.BooleanField(default=False)
 
     objects = CustomUserManager()
 
@@ -46,8 +48,9 @@ class User(AbstractBaseUser, PermissionsMixin):
         return self.is_admin
 
 class Actor(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, default = 1)
     name = models.CharField(max_length=150)
-    birthdate = models.DateField()
+    birthdate = models.DateField(null=True, blank=True)
 
     def __str__(self):
         return self.name
@@ -60,11 +63,7 @@ class Movie(models.Model):
     actor = models.ManyToManyField(Actor)
 
 class ToDo(models.Model):
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="todos"
-    )
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="todos")
     task = models.CharField(max_length=255)
     is_done = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
